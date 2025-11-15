@@ -5,6 +5,8 @@
 #include <exception>
 #include <cstdlib>
 #include <utility>
+#include <algorithm>
+
 
 /**
  * A templated class for a Node in a search tree.
@@ -241,12 +243,14 @@ protected:
     static Node<Key, Value>* predecessor(Node<Key, Value>* current); // TODO
     // Note:  static means these functions don't have a "this" pointer
     //        and instead just use the input argument.
-
+    static Node<Key, Value>* successor(Node<Key, Value>* current);
     // Provided helper functions
     virtual void printRoot (Node<Key, Value> *r) const;
     virtual void nodeSwap( Node<Key,Value>* n1, Node<Key,Value>* n2) ;
 
-    // Add helper functions here
+    void clearHelper(Node<Key, Value>* node);
+    int heightIfBalanced(Node<Key, Value>* node) const;
+
 
 
 protected:
@@ -265,8 +269,8 @@ Begin implementations for the BinarySearchTree::iterator class.
 */
 template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator(Node<Key,Value> *ptr)
+: current_(ptr)
 {
-    // TODO
 }
 
 /**
@@ -274,8 +278,8 @@ BinarySearchTree<Key, Value>::iterator::iterator(Node<Key,Value> *ptr)
 */
 template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator() 
+    : current_(NULL)
 {
-    // TODO
 
 }
 
@@ -308,7 +312,7 @@ bool
 BinarySearchTree<Key, Value>::iterator::operator==(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
-    // TODO
+    return current_ == rhs.current_;
 }
 
 /**
@@ -320,7 +324,7 @@ bool
 BinarySearchTree<Key, Value>::iterator::operator!=(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
-    // TODO
+     return current_ != rhs.current_;
 
 }
 
@@ -332,7 +336,11 @@ template<class Key, class Value>
 typename BinarySearchTree<Key, Value>::iterator&
 BinarySearchTree<Key, Value>::iterator::operator++()
 {
-    // TODO
+    if(current_ == NULL){
+        return *this;
+    }
+    current_ = BinarySearchTree<Key, Value>::successor(current_);
+    return *this;
 
 }
 
@@ -355,13 +363,13 @@ Begin implementations for the BinarySearchTree class.
 template<class Key, class Value>
 BinarySearchTree<Key, Value>::BinarySearchTree() 
 {
-    // TODO
+    root_ = NULL;
 }
 
 template<typename Key, typename Value>
 BinarySearchTree<Key, Value>::~BinarySearchTree()
 {
-    // TODO
+    clear();
 
 }
 
@@ -444,7 +452,36 @@ Value const & BinarySearchTree<Key, Value>::operator[](const Key& key) const
 template<class Key, class Value>
 void BinarySearchTree<Key, Value>::insert(const std::pair<const Key, Value> &keyValuePair)
 {
-    // TODO
+  if(root_ == NULL){
+      root_ = new Node<Key, Value>(keyValuePair.first, keyValuePair.second, NULL);
+      return;
+  }
+
+  Node<Key, Value>* curr = root_;
+  Node<Key, Value>* parent = NULL;
+
+  while(curr != NULL){
+    parent = curr;
+    if(keyValuePair.first < curr->getKey()){
+      curr = curr->getLeft();
+    }
+    else if(keyValuePair.first > curr->getKey()){
+      curr = curr->getRight();
+    }
+    else {
+      curr->setValue(keyValuePair.second);
+      return;
+    }
+    
+  }
+  Node<Key, Value>* newNode = new Node<Key, Value>(keyValuePair.first, keyValuePair.second, parent);
+  if(keyValuePair.first < parent->getKey()){
+    parent->setLeft(newNode);
+  }
+  else{
+    parent->setRight(newNode);
+  }
+
 }
 
 
@@ -456,7 +493,34 @@ void BinarySearchTree<Key, Value>::insert(const std::pair<const Key, Value> &key
 template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::remove(const Key& key)
 {
-    // TODO
+  Node<Key, Value>* node = internalFind(key);
+  if(node == NULL ) return;
+
+  if(node->getLeft() != NULL && node->getRight() != NULL){
+    Node<Key, Value>* pred = predecessor(node);
+    nodeSwap(node, pred);
+  }
+
+
+
+  Node<Key, Value>* parent = node->getParent();
+  Node<Key, Value>* child = (node->getLeft() ? node->getLeft() : node->getRight());
+
+  if(child != NULL){
+      child->setParent(parent);
+  }
+
+  if(parent == NULL){
+      root_ = child;
+  }
+  else if(parent->getLeft() == node){
+      parent->setLeft(child);
+  }
+  else {
+      parent->setRight(child);
+  }
+
+  delete node;
 }
 
 
@@ -465,8 +529,50 @@ template<class Key, class Value>
 Node<Key, Value>*
 BinarySearchTree<Key, Value>::predecessor(Node<Key, Value>* current)
 {
-    // TODO
+   if(current == NULL) return NULL;
+
+   if(current->getLeft() != NULL){
+    Node<Key, Value>* temp = current->getLeft();
+    while(temp->getRight() != NULL){
+        temp = temp->getRight();
+    }
+    return temp;
+   }
+
+    Node<Key, Value>* parent = current->getParent();
+    while(parent != NULL && current == parent->getLeft()){
+        current = parent;
+        parent = parent->getParent();
+    }
+    return parent;
+
 }
+template<class Key, class Value>
+Node<Key, Value>*
+BinarySearchTree<Key, Value>::successor(Node<Key, Value>* current){
+    if(current == NULL) return NULL;
+
+    if(current->getRight() != NULL){
+        Node<Key, Value>* temp = current->getRight();
+        while(temp->getLeft() != NULL){
+            temp = temp->getLeft();
+        }
+        return temp;
+    }
+
+
+    Node<Key,Value>* parent = current->getParent();
+    Node<Key,Value>* child = current;
+
+    while(parent != NULL && child == parent->getRight()){
+        child = parent;
+        parent = parent->getParent();
+    }
+    return parent;
+
+}
+
+
 
 
 /**
@@ -476,7 +582,8 @@ BinarySearchTree<Key, Value>::predecessor(Node<Key, Value>* current)
 template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::clear()
 {
-    // TODO
+    clearHelper(root_);
+    root_ = NULL;
 }
 
 
@@ -487,7 +594,13 @@ template<typename Key, typename Value>
 Node<Key, Value>*
 BinarySearchTree<Key, Value>::getSmallestNode() const
 {
-    // TODO
+    Node<Key, Value>* curr = root_;
+    if(curr == NULL) return NULL;
+
+    while(curr->getLeft() != NULL){
+        curr = curr->getLeft();
+    }
+    return curr;
 }
 
 /**
@@ -498,7 +611,14 @@ BinarySearchTree<Key, Value>::getSmallestNode() const
 template<typename Key, typename Value>
 Node<Key, Value>* BinarySearchTree<Key, Value>::internalFind(const Key& key) const
 {
-    // TODO
+    Node<Key, Value>* curr = root_;
+
+    while(curr != NULL){
+        if(key == curr->getKey()) return curr;
+        else if(key < curr->getKey()) curr = curr->getLeft();
+        else curr = curr->getRight();
+    }
+    return NULL;
 }
 
 /**
@@ -507,7 +627,7 @@ Node<Key, Value>* BinarySearchTree<Key, Value>::internalFind(const Key& key) con
 template<typename Key, typename Value>
 bool BinarySearchTree<Key, Value>::isBalanced() const
 {
-    // TODO
+  return heightIfBalanced(root_) != -1;
 }
 
 
@@ -595,6 +715,35 @@ void BinarySearchTree<Key, Value>::nodeSwap( Node<Key,Value>* n1, Node<Key,Value
     }
 
 }
+
+template<typename Key, typename Value>
+void BinarySearchTree<Key, Value>::clearHelper(Node<Key, Value>* node)
+{
+  if(node == NULL) return;
+
+  clearHelper(node->getLeft());
+  clearHelper(node->getRight());
+  delete node;
+
+}
+template<typename Key, typename Value>
+int BinarySearchTree<Key, Value>::heightIfBalanced(Node<Key, Value>* node) const
+{
+  if(node == NULL)return 0;
+
+  int lh = heightIfBalanced(node->getLeft());
+  if(lh == -1) return -1;
+
+  int rh = heightIfBalanced(node->getRight());
+  if(rh == -1) return -1;
+
+  if(std::abs(lh - rh) > 1) return -1;
+
+  return std::max(lh, rh) + 1;
+
+}
+
+
 
 /**
  * Lastly, we are providing you with a print function,
